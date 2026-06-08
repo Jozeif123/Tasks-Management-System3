@@ -1,0 +1,48 @@
+# =============================================================================
+# Tasks Management System - docker-compose
+# Brings up User Service + Task Service together on a shared bridge network
+# so Task Service can resolve User Service by container name.
+# =============================================================================
+
+services:
+  user-service:
+    build:
+      context: ./user-service
+      dockerfile: Dockerfile
+    image: tasks-management/user-service:1.0.0
+    container_name: user-service
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tasks-net
+
+  task-service:
+    build:
+      context: ./task-service
+      dockerfile: Dockerfile
+    image: tasks-management/task-service:1.0.0
+    container_name: task-service
+    depends_on:
+      user-service:
+        condition: service_healthy
+    environment:
+      # Task Service finds User Service by its container/service name
+      USER_SERVICE_URL: http://user-service:8081
+    ports:
+      - "8082:8082"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8082/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tasks-net
+
+networks:
+  tasks-net:
+    driver: bridge
